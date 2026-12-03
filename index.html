@@ -402,7 +402,7 @@ async function exportTrimmedVideo(){
 
  }catch(error){
   console.error(error);
-  message("Export failed. Try a shorter video or another browser.");
+  message("Export failed: " + (error.message || String(error)));
  }finally{
   button.disabled=false;
   button.textContent="Export";
