@@ -342,11 +342,74 @@ $("setEnd").onclick=()=>{
 $("caption").oninput=updateCaption;
 $("showCaption").onchange=updateCaption;
 
-$("export").onclick=()=>{
- message("Video export is coming in a future update.");
-};
+async function exportTrimmedVideo(){
+ if(!video){
+  message("Upload a video first.");
+  return;
+ }
 
-$("projects").onclick=()=>{
+ if(end <= start){
+  message("Invalid trim range.");
+  return;
+ }
+
+ const button=$("export");
+ button.disabled=true;
+ button.textContent="Exporting...";
+
+ try{
+  const {createFFmpeg,fetchFile}=FFmpeg;
+
+  const ffmpeg=createFFmpeg({
+   log:false,
+   corePath:"https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"
+  });
+
+  message("Loading export engine...");
+  await ffmpeg.load();
+
+  message("Preparing your video...");
+
+  ffmpeg.FS("writeFile","input.mp4",await fetchFile(videoUrl));
+
+  await ffmpeg.run(
+   "-ss",String(start),
+   "-i","input.mp4",
+   "-t",String(end-start),
+   "-c:v","libx264",
+   "-preset","ultrafast",
+   "-crf","28",
+   "-c:a","aac",
+   "output.mp4"
+  );
+
+  const data=ffmpeg.FS("readFile","output.mp4");
+
+  const blob=new Blob([data.buffer],{
+   type:"video/mp4"
+  });
+
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+
+  link.href=url;
+  link.download="AI-Video-Studio-Trimmed.mp4";
+  link.click();
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+  message("Your trimmed video has been exported!");
+
+ }catch(error){
+  console.error(error);
+  message("Export failed. Try a shorter video or another browser.");
+ }finally{
+  button.disabled=false;
+  button.textContent="Export";
+ }
+}
+
+$("export").onclick=exportTrimmedVideo;$("projects").onclick=()=>{
  message("Project saving will be added in a future update.");
 };
 
