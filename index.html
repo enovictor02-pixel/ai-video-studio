@@ -212,11 +212,22 @@ function upload(file){
  if(videoUrl)URL.revokeObjectURL(videoUrl);
  videoUrl=URL.createObjectURL(file);
 
- const v=document.createElement("video");
- v.src=videoUrl;
- v.playsInline=true;
- v.preload="metadata";
+ const v = document.createElement("video");
+v.src = videoUrl;
+v.playsInline = true;
+v.setAttribute("playsinline", "");
+v.setAttribute("webkit-playsinline", "");
+v.controls = true;
+v.preload = "auto";
+v.load();
 
+v.onplay = () => {
+  $("playBtn").textContent = "Ⅱ Pause";
+};
+
+v.onpause = () => {
+  $("playBtn").textContent = "▶ Play";
+};
  v.onloadedmetadata=()=>{
   video=v;
   duration=Number.isFinite(v.duration)?v.duration:0;
