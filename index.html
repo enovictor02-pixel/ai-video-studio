@@ -1,14 +1,355 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090b10" />
-  <meta name="description" content="AI Video Studio — a browser-based video editing workspace." />
-  <title>AI Video Studio</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Video Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d12;color:#eee;font-family:Arial,sans-serif}
+header{height:65px;padding:18px;display:flex;justify-content:space-between;border-bottom:1px solid #292d38;align-items:center}
+.brand{font-size:19px;font-weight:bold}.brand span{color:#a58aff}
+button{cursor:pointer;color:white;border:0;border-radius:8px;padding:11px 15px;background:#7957df;font-weight:bold}
+.layout{display:flex;min-height:calc(100vh - 65px)}
+aside{width:190px;padding:22px 13px;border-right:1px solid #292d38}
+aside p{font-size:10px;color:#858b9b;letter-spacing:2px}
+.nav{display:block;width:100%;text-align:left;margin:7px 0;background:transparent;color:#aaa}
+.nav.active{background:#252036;color:#c6b4ff}
+main{flex:1;min-width:0;padding:25px}
+h1{font-size:25px;margin:5px 0}
+h1 span{color:#858b9b;font-size:17px}
+.sub{font-size:12px;color:#9298a8}
+.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.editor{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(230px,.8fr);gap:15px}
+.panel{background:#141720;border:1px solid #292e3b;border-radius:10px;padding:15px;margin-bottom:14px}
+h2{font-size:15px;margin:5px 0 15px}
+small{color:#a58aff;letter-spacing:1px;font-weight:bold}
+.stage{aspect-ratio:16/9;background:#050609;border:1px solid #303442;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.stage video{width:100%;height:100%;object-fit:contain}
+.upload{text-align:center;background:transparent;color:#eee;display:flex;flex-direction:column;align-items:center;gap:12px}
+.upload strong{font-size:17px}
+.upload span{color:#9ba1b0;font-size:12px}
+.upload em{font-style:normal;color:#b9a5ff}
+#captionOverlay{position:absolute;bottom:8%;left:5%;right:5%;text-align:center;font-size:22px;font-weight:bold;color:white;text-shadow:0 2px 5px black;background:#0008;padding:8px}
+.controls{display:flex;align-items:center;gap:15px;padding:13px 0;color:#aaa;font-size:12px}
+.timeline{background:#141720;border:1px solid #292e3b;border-radius:10px;padding:15px}
+.track{display:flex;align-items:center;gap:10px;margin:12px 0}
+.track label{width:55px;font-size:10px;color:#aaa}
+.lane{flex:1;height:36px;background:#202635;border-radius:5px;position:relative;overflow:hidden;cursor:pointer}
+.clip{height:100%;background:#6046a4;border:1px solid #a58aff;border-radius:5px;overflow:hidden;white-space:nowrap;font-size:10px;padding:10px}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+input[type=range]{width:100%;accent-color:#a58aff}
+textarea{width:100%;background:#090c13;border:1px solid #34394a;border-radius:7px;color:white;padding:12px;resize:vertical}
+.info{font-size:11px;color:#999;line-height:1.6;margin-top:12px}
+.detail{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #292d38;font-size:11px;color:#aaa}
+.green{color:#64d5a1}
+.notice{padding:12px;background:#29213e;color:#d8caff;border-radius:7px;margin-bottom:15px;font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:700px){
+aside{display:none}
+main{padding:17px 12px}
+.editor{grid-template-columns:1fr}
+.heading{gap:8px}
+h1{font-size:21px}
+.heading button{font-size:10px;padding:10px}
+}
+</style>
 </head>
 <body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.jsx"></script>
+
+<header>
+  <div class="brand">▶ AI Video <span>Studio</span></div>
+  <button id="export">Export</button>
+</header>
+
+<div class="layout">
+<aside>
+<p>WORKSPACE</p>
+<button class="nav active">▣ Editor</button>
+<button class="nav" id="projects">▤ My Projects</button>
+<br>
+<p>AI TOOLS</p>
+<button class="nav" data-tool="Captions">T Captions</button>
+<button class="nav" data-tool="AI Transcript">≋ AI Transcript</button>
+<button class="nav" data-tool="AI Highlights">✧ AI Highlights</button>
+<button class="nav" data-tool="Audio Tools">♫ Audio Tools</button>
+</aside>
+
+<main>
+<div class="heading">
+<div>
+<small>VIDEO WORKSPACE</small>
+<h1>Editor <span id="subtitle">/ New project</span></h1>
+<p class="sub">Bring your ideas to life, one frame at a time.</p>
+</div>
+<button id="uploadBtn">＋ Upload Video</button>
+<input id="fileInput" type="file" accept="video/*" hidden>
+</div>
+
+<div id="notice" class="notice" hidden></div>
+
+<div class="editor">
+<section>
+<div class="panel">
+<small>PREVIEW</small>
+<h2>Canvas</h2>
+<div class="stage" id="stage">
+<button class="upload" id="chooseBtn">
+<strong>⇧</strong>
+<strong>Drop your video here</strong>
+<span>Or browse files from your device</span>
+<em>Choose a video</em>
+</button>
+</div>
+<div class="controls">
+<button id="playBtn" disabled>▶ Play</button>
+<span id="clock">00:00 / 00:00</span>
+</div>
+</div>
+
+<div class="timeline">
+<small>TIMELINE</small>
+<h2>Sequence</h2>
+<div class="track">
+<label>VIDEO</label>
+<div class="lane" id="videoLane">
+<div class="clip" id="clip" hidden></div>
+<div class="playhead" id="playhead" hidden></div>
+</div>
+</div>
+<div class="track">
+<label>TEXT</label>
+<div class="lane" id="textLane"></div>
+</div>
+<br>
+<small>TRIM RANGE</small>
+<p class="sub">Start time</p>
+<input type="range" id="startRange" min="0" max="1" value="0" disabled>
+<p class="sub" id="startLabel">00:00</p>
+<p class="sub">End time</p>
+<input type="range" id="endRange" min="0" max="1" value="1" disabled>
+<p class="sub" id="endLabel">00:00</p>
+<button id="setStart" disabled>Set start at playhead</button>
+<button id="setEnd" disabled>Set end at playhead</button>
+</div>
+</section>
+
+<section>
+<div class="panel">
+<small>TOOLS</small>
+<h2 id="toolTitle">Captions</h2>
+<div id="captionTools">
+<p class="sub">Add text to your video preview.</p>
+<textarea id="caption" rows="4" placeholder="Type your caption here..."></textarea>
+<p><label><input type="checkbox" id="showCaption" checked> Show caption</label></p>
+<div class="info">Automatic subtitle generation will be added in a future update.</div>
+</div>
+<div id="comingSoon" hidden>
+<h3>Coming soon ✨</h3>
+<p class="info" id="soonText"></p>
+</div>
+</div>
+
+<div class="panel">
+<small>PROJECT</small>
+<h2>Media Details</h2>
+<div id="mediaInfo" class="info">Your uploaded video will appear here.</div>
+<div class="detail"><span>Format</span><b id="format">—</b></div>
+<div class="detail"><span>Status</span><b class="green" id="status">Waiting for media</b></div>
+</div>
+
+<div class="panel">
+<small>CREATOR TIP</small>
+<p class="info">Upload a video to preview it, set a trim range and add captions.</p>
+</div>
+</section>
+</div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let video = null;
+let videoUrl = "";
+let duration = 0;
+let current = 0;
+let start = 0;
+let end = 0;
+
+function time(n){
+ n=Math.max(0,Math.floor(n||0));
+ return String(Math.floor(n/60)).padStart(2,"0")+":"+
+ String(n%60).padStart(2,"0");
+}
+
+function message(text){
+ $("notice").textContent=text;
+ $("notice").hidden=false;
+}
+
+function update(){
+ $("clock").textContent=time(current)+" / "+time(duration);
+ $("startLabel").textContent=time(start);
+ $("endLabel").textContent=time(end);
+
+ if(duration){
+  $("playhead").hidden=false;
+  $("playhead").style.left=(current/duration*100)+"%";
+  $("clip").hidden=false;
+  $("clip").style.width=Math.max(0,(end-start)/duration*100)+"%";
+  $("clip").style.marginLeft=(start/duration*100)+"%";
+ }
+}
+
+function upload(file){
+ if(!file)return;
+ if(!file.type.startsWith("video/")){
+  message("Please select a valid video.");
+  return;
+ }
+
+ if(videoUrl)URL.revokeObjectURL(videoUrl);
+ videoUrl=URL.createObjectURL(file);
+
+ const v=document.createElement("video");
+ v.src=videoUrl;
+ v.playsInline=true;
+ v.preload="metadata";
+
+ v.onloadedmetadata=()=>{
+  video=v;
+  duration=Number.isFinite(v.duration)?v.duration:0;
+  start=0;
+  end=duration;
+  current=0;
+
+  $("stage").innerHTML="";
+  $("stage").appendChild(v);
+
+  const overlay=document.createElement("div");
+  overlay.id="captionOverlay";
+  overlay.hidden=true;
+  $("stage").appendChild(overlay);
+
+  $("subtitle").textContent="/ "+file.name;
+  $("clip").textContent=file.name;
+  $("playBtn").disabled=false;
+  $("startRange").disabled=false;
+  $("endRange").disabled=false;
+  $("setStart").disabled=false;
+  $("setEnd").disabled=false;
+
+  $("startRange").max=duration;
+  $("endRange").max=duration;
+  $("endRange").value=duration;
+
+  $("mediaInfo").textContent=file.name+" · "+
+  (file.size/1048576).toFixed(1)+" MB · "+time(duration);
+
+  $("format").textContent=file.name.split(".").pop().toUpperCase();
+  $("status").textContent="Media loaded";
+
+  v.ontimeupdate=()=>{
+   current=v.currentTime;
+   update();
+  };
+
+  v.onended=()=>{$("playBtn").textContent="▶ Play"};
+
+  update();
+  updateCaption();
+  $("notice").hidden=true;
+ };
+
+ v.onerror=()=>message("This video format could not be previewed.");
+}
+
+function updateCaption(){
+ const text=$("caption").value;
+ const overlay=$("captionOverlay");
+
+ $("textLane").textContent=text;
+
+ if(overlay){
+  overlay.textContent=text;
+  overlay.hidden=!(text && $("showCaption").checked);
+ }
+}
+
+$("uploadBtn").onclick=$("chooseBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>upload(e.target.files[0]);
+
+$("playBtn").onclick=async()=>{
+ if(!video)return;
+ if(video.paused){
+  try{
+   await video.play();
+   $("playBtn").textContent="Ⅱ Pause";
+  }catch{
+   message("Playback could not start. Try again.");
+  }
+ }else{
+  video.pause();
+  $("playBtn").textContent="▶ Play";
+ }
+};
+
+$("videoLane").onclick=e=>{
+ if(!video||!duration)return;
+ const r=e.currentTarget.getBoundingClientRect();
+ video.currentTime=((e.clientX-r.left)/r.width)*duration;
+};
+
+$("startRange").oninput=e=>{
+ start=Math.min(Number(e.target.value),end);
+ update();
+};
+
+$("endRange").oninput=e=>{
+ end=Math.max(Number(e.target.value),start);
+ update();
+};
+
+$("setStart").onclick=()=>{
+ start=Math.min(current,end);
+ $("startRange").value=start;
+ update();
+};
+
+$("setEnd").onclick=()=>{
+ end=Math.max(current,start);
+ $("endRange").value=end;
+ update();
+};
+
+$("caption").oninput=updateCaption;
+$("showCaption").onchange=updateCaption;
+
+$("export").onclick=()=>{
+ message("Video export is coming in a future update.");
+};
+
+$("projects").onclick=()=>{
+ message("Project saving will be added in a future update.");
+};
+
+document.querySelectorAll("[data-tool]").forEach(button=>{
+ button.onclick=()=>{
+  const tool=button.dataset.tool;
+  $("toolTitle").textContent=tool;
+  $("captionTools").hidden=tool!=="Captions";
+  $("comingSoon").hidden=tool==="Captions";
+
+  const descriptions={
+   "AI Transcript":"AI speech transcription and automatic subtitles are planned.",
+   "AI Highlights":"Automatic highlight detection is planned.",
+   "Audio Tools":"Audio enhancement and noise reduction are planned."
+  };
+
+  $("soonText").textContent=descriptions[tool]||"More tools are coming.";
+ };
+});
+</script>
 </body>
 </html>
