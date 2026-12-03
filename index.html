@@ -261,11 +261,17 @@ v.onpause = () => {
   $("format").textContent=file.name.split(".").pop().toUpperCase();
   $("status").textContent="Media loaded";
 
-  v.ontimeupdate=()=>{
-   current=v.currentTime;
-   update();
-  };
+  v.ontimeupdate = () => {
+  current = v.currentTime;
 
+  if (!v.paused && current >= end) {
+    v.pause();
+    v.currentTime = start;
+    current = start;
+  }
+
+  update();
+};
   v.onended=()=>{$("playBtn").textContent="▶ Play"};
 
   update();
